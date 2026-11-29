@@ -1,0 +1,538 @@
+{
+  "setup": {
+    "note": "Test keys only. Private keys are derived in internal/fixture from public seed strings. JWT-SVID authorities are ES256 (JWT-SVID section 2.1 allows RSA and ECDSA only), so JWT-SVID signatures differ on each run; Txn-Tokens are EdDSA and reproducible from the same inputs. JWT-SVIDs expire in 2099 because go-spiffe checks JWT-SVID expiry against the real clock; every other time check uses 'now'.",
+    "now": "2026-12-01T12:00:00Z",
+    "trust_domain": "example.org",
+    "tts_spiffe_id": "spiffe://example.org/tts",
+    "jwt_svid_authorities": {
+      "evil.example": {
+        "keys": [
+          {
+            "use": "sig",
+            "kty": "EC",
+            "kid": "evil-1",
+            "crv": "P-256",
+            "alg": "ES256",
+            "x": "lPy5gDLkqGSi7aa6TRE87qM8GEVqjj7TrA4Cj4sV7QU",
+            "y": "zh5Otq78V7zT1rB8cpFWWBh6rfsilwsOCIXu2tB9uWQ"
+          }
+        ]
+      },
+      "example.org": {
+        "keys": [
+          {
+            "use": "sig",
+            "kty": "EC",
+            "kid": "svid-1",
+            "crv": "P-256",
+            "alg": "ES256",
+            "x": "7VShvUXmrRn3e3wayqJV33sfdCk4Ag14Nvguw5MGihI",
+            "y": "zCi8URcRE1PwVZHo09Gqu-CsEToJOv_4M92vl3nlkIc"
+          }
+        ]
+      }
+    },
+    "idp": {
+      "audiences": [
+        "spiffe://example.org/tts"
+      ],
+      "issuer": "https://idp.example",
+      "keys": [
+        {
+          "use": "sig",
+          "kty": "OKP",
+          "kid": "idp-1",
+          "crv": "Ed25519",
+          "alg": "EdDSA",
+          "x": "tA-W-hLThtV-8QZIjy--IT5CsAGdVwM1FajBWdkOoOU"
+        }
+      ]
+    },
+    "tts_keys": {
+      "keys": [
+        {
+          "use": "sig",
+          "kty": "OKP",
+          "kid": "tts-1",
+          "crv": "Ed25519",
+          "alg": "EdDSA",
+          "x": "iWqXuaTnUNmNQAzv6Q5BGt-nzZj6A7aMSVEKGXGBAzo"
+        }
+      ]
+    },
+    "policy": {
+      "Delegations": {
+        "alice": [
+          "spiffe://example.org/agent/shopping",
+          "spiffe://example.org/agent/payments"
+        ]
+      },
+      "ActorScopes": {
+        "spiffe://evil.example/agent/shopping": [
+          "cart.read",
+          "cart.write",
+          "checkout"
+        ],
+        "spiffe://example.org/agent/payments": [
+          "checkout"
+        ],
+        "spiffe://example.org/agent/shopping": [
+          "cart.read",
+          "cart.write",
+          "checkout"
+        ],
+        "spiffe://example.org/gateway": [
+          "cart.read",
+          "cart.write",
+          "checkout"
+        ],
+        "spiffe://example.org/inventory": [
+          "cart.read"
+        ]
+      },
+      "SelfAssert": [
+        "spiffe://example.org/gateway"
+      ]
+    }
+  },
+  "vectors": [
+    {
+      "name": "exchange-01-agent-for-user",
+      "description": "The shopping agent presents its JWT-SVID and Alice's access token. Policy lets it act for Alice. The Txn-Token has sub=alice, req_wl and act.sub = the agent's SPIFFE ID.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.7TNe9x1ELwK1hDuO6WVae9-SQXuFRJyLPBxRyF84_oPYuaBZ5WSAvR0pP6hd8PrjP2Y6BiuLOGM3yqBqxCjZ3Q",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.write",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQgY2FydC53cml0ZSBjaGVja291dCIsInN1YiI6ImFsaWNlIn0.Vp1PXXXmK5x0HDEmp9TjTPYFGuN8uynpOstH7-Ii0fI25E86vxFXYo9U_8jvyCD1rWcalxWceBlu_sp-WIgCBA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/agent/shopping",
+        "scope": "cart.write",
+        "txn": "txn-0001"
+      },
+      "issued_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmcifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmciLCJzY29wZSI6ImNhcnQud3JpdGUiLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.x80Ld0iV9wBJlr9uJXOz4AO1Q7fLbep3fP_4PTpJEHzwFZsM5H7e2E8JMIQyFL8AhUajb335kXKnM1QVGeH2Dg"
+    },
+    {
+      "name": "exchange-02-may-act-matches",
+      "description": "Alice's token pre-authorises the shopping agent with may_act (RFC 8693 section 4.4).",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.17ZUw9nonlbhYSQL5SadF-TzWRpIOiRTLnbDCFCYow_4z82m47XafvljIJjWeIA7vwNa1hlYqlPBrGJXKsmQFA",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwibWF5X2FjdCI6eyJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9LCJzY29wZSI6ImNhcnQucmVhZCIsInN1YiI6ImFsaWNlIn0.AgRe3qg2BXHqRh7WmcddB6_tw-vNlJaec1IIDtcIn_4ONP05Ov1onckIHDrMjkIswVs0OD7gAHo805V6qvNEAA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/agent/shopping",
+        "scope": "cart.read",
+        "txn": "txn-0001"
+      },
+      "issued_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmcifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmciLCJzY29wZSI6ImNhcnQucmVhZCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.kzIA43-lYkD_JJeS1vRHCDdg6_0iONFCtP_Q5b_-Mwsu65wPSz2qv_pGwFNLGPTGNcgrLfVqWedce9ZOBH4NDA"
+    },
+    {
+      "name": "exchange-03a-first-hop-with-checkout",
+      "description": "The shopping agent gets a Txn-Token with the checkout scope for Alice.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.bUzY0-EG0TIwqtmKvKvQCN-DbNml6zsbXAdaNL4X4gx3VAtqpGR8Qi0rRDafaNzGToU7YJ0lEHQLHLfHPAtZ1w",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.write checkout",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQgY2FydC53cml0ZSBjaGVja291dCIsInN1YiI6ImFsaWNlIn0.Vp1PXXXmK5x0HDEmp9TjTPYFGuN8uynpOstH7-Ii0fI25E86vxFXYo9U_8jvyCD1rWcalxWceBlu_sp-WIgCBA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/agent/shopping",
+        "scope": "cart.write checkout",
+        "txn": "txn-0001"
+      },
+      "issued_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmcifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmciLCJzY29wZSI6ImNhcnQud3JpdGUgY2hlY2tvdXQiLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.GVi4eHZWgkEeI9wAcji2WQIdGmmzx1RyL0QvWVR4EL9Ql6ACYpnH9-4hTa1SYsri6xETjhdS2erDqq0QQRGRAg"
+    },
+    {
+      "name": "exchange-03b-second-hop",
+      "description": "The payments agent replaces that Txn-Token for the next hop. sub and txn are unchanged, the scope narrows, and the shopping agent moves into a nested act (least recent actor most deeply nested).",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9wYXltZW50cyJ9.E5bCJRn2DOcUX_vNqfx2hnBRZpSC4xVdtKWBRzi54kEhhUTwsoSlXe1Hgka2sd1P5JYkypn0agaPront06XpZg",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "checkout",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmcifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmciLCJzY29wZSI6ImNhcnQud3JpdGUgY2hlY2tvdXQiLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.GVi4eHZWgkEeI9wAcji2WQIdGmmzx1RyL0QvWVR4EL9Ql6ACYpnH9-4hTa1SYsri6xETjhdS2erDqq0QQRGRAg",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:txn_token"
+      },
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/agent/payments",
+        "prior": [
+          "spiffe://example.org/agent/shopping"
+        ],
+        "scope": "checkout",
+        "txn": "txn-0001"
+      },
+      "issued_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL2V4YW1wbGUub3JnIiwiZXhwIjoxNzk2MTI2NzAwLCJpYXQiOjE3OTYxMjY0MDAsImlzcyI6InNwaWZmZTovL2V4YW1wbGUub3JnL3R0cyIsInJlcV93bCI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIiwic2NvcGUiOiJjaGVja291dCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.Y8mZEHgHRKrcq3Cj1t_nDoJ2FTm_F5rM53HPaeb3LzEJd46dlTkweG0ayrY5BEOm3sWSuhrejEEuL3l8Q2bOAg"
+    },
+    {
+      "name": "exchange-04-gateway-self-asserts",
+      "description": "The API gateway, which policy trusts to name the principal, uses an unsigned_json subject token.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9nYXRld2F5In0.WQVa-bCcwGnJhzXJaKfXS-Wc0hVIsFPdOXq5vJ6WSohUsg1NNrKOkhh8SHubh8R1xLadas3vZXWDaS3zySvGeQ",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "{\"sub\":\"alice\"}",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:unsigned_json"
+      },
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/gateway",
+        "scope": "cart.read",
+        "txn": "txn-0001"
+      },
+      "issued_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvZ2F0ZXdheSJ9LCJhdWQiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZyIsImV4cCI6MTc5NjEyNjcwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy90dHMiLCJyZXFfd2wiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9nYXRld2F5Iiwic2NvcGUiOiJjYXJ0LnJlYWQiLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.ltxWdrCQ77lRZKFaT7q0tZi8Qb2z_bXlB0CGwcljbq0LlUSumk0rx4Og9nUD_1ft-3TWIo_UMuZz0K1pfPvIAg"
+    },
+    {
+      "name": "exchange-05-agent-self-asserts",
+      "description": "The shopping agent names its own principal with an unsigned_json subject token. Refused: an agent's own claim about whom it serves is not evidence.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.xDFKJj5wgMCEDDf-djjnoAPB9hWP8TVhNn6GNdZsRIncRyty9b_w0L3_rLHElfLTWDomJ1-NyEGnJyevKUNWIw",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "checkout",
+        "subject_token": "{\"sub\":\"alice\"}",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:unsigned_json"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_grant",
+        "reason": "self_asserted_subject_refused"
+      }
+    },
+    {
+      "name": "exchange-06-may-act-names-someone-else",
+      "description": "Alice's token pre-authorises the payments agent only; the shopping agent presents it.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.hcRrgCC3YGSSoJHhY726gpR5J_t3E3TCgbwpFXXx_p0M6L62tWMvrFX-1UPOR_PqbCM6zk_3N1AmRAI3AbPWfQ",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "checkout",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwibWF5X2FjdCI6eyJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9wYXltZW50cyJ9LCJzY29wZSI6ImNoZWNrb3V0Iiwic3ViIjoiYWxpY2UifQ.04gd0y3DpbQGaStfDD0gpYYAfRguQcy4c-WW1d25wto8-rXxgfoI8YKRt5Hs2W3f9npv-lAiQbveJPAQduLkAA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_grant",
+        "reason": "may_act_mismatch"
+      }
+    },
+    {
+      "name": "exchange-07-no-delegation",
+      "description": "Bob has not delegated to the shopping agent.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.dPvX_EjSMq__ip5tL2kyJ-l92_FryykVHkDPN6aPDa0DjlRt4xv2SNDtw1atEiwERXBZCi3TzSlm9egh2U5i1A",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQiLCJzdWIiOiJib2IifQ.Abnep6v1RYC19wrPSWzOKohG-oJCSU0oGDyAafDXMFkg7ovagcEWk9TIxrE--XAYJnU9fcW6I-QAkcP1thcwDQ",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_grant",
+        "reason": "actor_not_authorized"
+      }
+    },
+    {
+      "name": "exchange-08-scope-wider-than-user",
+      "description": "Alice's token allows cart.read only; the agent asks for checkout.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.vAAbwX0l6kF8y5G91klTqL4w9QS9rhwEHGv1gZYY1gTx5TS27lOitt19w_wyRiCX0095z07-Ja2Tz0YW5fFlPQ",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "checkout",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQiLCJzdWIiOiJhbGljZSJ9.kHXf0RQzH71iWFGSsqdkqubkcAjCdF_K8kUr_0b9foBJAwjEMjNOG_1KbORw7moIDPi_g_SjEzhZXeCHk3GIBw",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_scope",
+        "reason": "scope_wider_than_subject"
+      }
+    },
+    {
+      "name": "exchange-09-subject-scope-unknown",
+      "description": "Alice's token has no scope claim. Draft section 13.14: an unknown scope is not unconstrained.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.XBoelDzJtRzO3rDZ7_OujmKhsk2MqRlf2iGQIRBdIL2UFxcz61Ebf72LlNikaHNNaJKJc7xDONRZIZEOtUpA4w",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic3ViIjoiYWxpY2UifQ.ht1vMBg9r4LGlIjXoD_1PeM53dcA_7fr3YnvO2wr5k0p621Ze86KwhOkmYH2nJe0pcFGTqVtq3_QZOkpMgvtDg",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_grant",
+        "reason": "subject_scope_unknown"
+      }
+    },
+    {
+      "name": "exchange-10-hop-widens-scope",
+      "description": "The shopping agent tries to replace the checkout-only token with one carrying cart.write.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.Z0VOB49sSLPzYlySqF1fgr9oxZ6bbngDlFralGd-84n4pybsHeJBNZvnMSp_ewi_h52G_9RtP6Ug4Nx_tvDECg",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.write",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL2V4YW1wbGUub3JnIiwiZXhwIjoxNzk2MTI2NzAwLCJpYXQiOjE3OTYxMjY0MDAsImlzcyI6InNwaWZmZTovL2V4YW1wbGUub3JnL3R0cyIsInJlcV93bCI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIiwic2NvcGUiOiJjaGVja291dCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.Y8mZEHgHRKrcq3Cj1t_nDoJ2FTm_F5rM53HPaeb3LzEJd46dlTkweG0ayrY5BEOm3sWSuhrejEEuL3l8Q2bOAg",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:txn_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_scope",
+        "reason": "scope_wider_than_subject"
+      }
+    },
+    {
+      "name": "exchange-11-chain-too-deep",
+      "description": "A fifth actor on a chain already four deep is refused (limit 4).",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.FoIsufQ1-azxM4ivDXZNyoT0RxP8GMA1OMPid3OgUXeBBG-_VLDno4ZuP-KwB4rixMXf1FzMBoxUcDyUnZpH-g",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "checkout",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7ImFjdCI6eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmcifSwic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcGF5bWVudHMifSwic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvc2hvcHBpbmcifSwic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcGF5bWVudHMifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcGF5bWVudHMiLCJzY29wZSI6ImNoZWNrb3V0Iiwic3ViIjoiYWxpY2UiLCJ0eG4iOiJ0eG4tMDAwMSJ9.FainTZN6IKnyR4_kMKDyvU081eS6rohKnz46y35FF5wc5coWMv3Y4JeOw-kZWviKrtJtEMCy6WwMzDvhIn_uAg",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:txn_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_grant",
+        "reason": "act_chain_too_deep"
+      }
+    },
+    {
+      "name": "exchange-12-actor-svid-expired",
+      "description": "The agent's JWT-SVID has expired.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTU3NzgzNjgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.oDC11dB76S35by_J71mSBmWR_y6Ol1UXg1n8NzEA5vCj_-HYYns56nxAqGTT5GAFvn01LPF4RMKi2j89EqtVhw",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQgY2FydC53cml0ZSBjaGVja291dCIsInN1YiI6ImFsaWNlIn0.Vp1PXXXmK5x0HDEmp9TjTPYFGuN8uynpOstH7-Ii0fI25E86vxFXYo9U_8jvyCD1rWcalxWceBlu_sp-WIgCBA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_client",
+        "reason": "actor_svid_invalid"
+      }
+    },
+    {
+      "name": "exchange-13-actor-svid-wrong-audience",
+      "description": "The agent's JWT-SVID is addressed to another service, so it cannot be replayed at the TTS.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvaW52ZW50b3J5Il0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.NK39V_JBfmzgFBl76Cv986qvWDk7O_R_xMyrrE1d5gyCZ5ZqaudlPgYbkpCt1y9twkcst1b9riKBWtaxMdy7wQ",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQgY2FydC53cml0ZSBjaGVja291dCIsInN1YiI6ImFsaWNlIn0.Vp1PXXXmK5x0HDEmp9TjTPYFGuN8uynpOstH7-Ii0fI25E86vxFXYo9U_8jvyCD1rWcalxWceBlu_sp-WIgCBA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_client",
+        "reason": "actor_svid_invalid"
+      }
+    },
+    {
+      "name": "exchange-14-actor-foreign-trust-domain",
+      "description": "A valid JWT-SVID from a federated trust domain. Txn-Tokens are single trust domain, so it is refused.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6ImV2aWwtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9ldmlsLmV4YW1wbGUvYWdlbnQvc2hvcHBpbmcifQ.Z1nZq-OOmHRhW8Ud2XnNpEmZnrXGLcR3R3QqIeVq_oEZUhqHpF5TOST5-oiZMeXaVNJhuLtTxZvp4Bim9TpQ7A",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQgY2FydC53cml0ZSBjaGVja291dCIsInN1YiI6ImFsaWNlIn0.Vp1PXXXmK5x0HDEmp9TjTPYFGuN8uynpOstH7-Ii0fI25E86vxFXYo9U_8jvyCD1rWcalxWceBlu_sp-WIgCBA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_client",
+        "reason": "actor_foreign_trust_domain"
+      }
+    },
+    {
+      "name": "exchange-15-untrusted-idp",
+      "description": "The user token comes from an identity provider the TTS does not trust.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9zaG9wcGluZyJ9.ROrWK464rPrbjeTF8-FVfmpmycdGWKL87gJ6TswhgIi7l9a5wdP744P4lzzdRtmfi7Vvy93XIzn5Zf-6xGv6GA",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6IngtMSIsInR5cCI6ImF0K2p3dCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL290aGVyLmV4YW1wbGUiLCJzY29wZSI6ImNhcnQucmVhZCIsInN1YiI6ImFsaWNlIn0.G8kfZoTmg2f4fHQrX0Z2OAuijSmZ0S3eltpet_iU5gZbTJOfGKU81JmDZ40vOjKzcGCjPlq5GQZ82UTAj22SDw",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_grant",
+        "reason": "subject_issuer_untrusted"
+      }
+    },
+    {
+      "name": "exchange-16-no-actor-token",
+      "description": "No JWT-SVID is presented.",
+      "kind": "exchange",
+      "request": {
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "cart.read",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJjYXJ0LnJlYWQgY2FydC53cml0ZSBjaGVja291dCIsInN1YiI6ImFsaWNlIn0.Vp1PXXXmK5x0HDEmp9TjTPYFGuN8uynpOstH7-Ii0fI25E86vxFXYo9U_8jvyCD1rWcalxWceBlu_sp-WIgCBA",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_request",
+        "reason": "actor_token_missing"
+      }
+    },
+    {
+      "name": "verify-01-valid",
+      "description": "A well formed two-hop Txn-Token. Policy uses principal, scope and the current actor; the shopping agent is informational history.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL2V4YW1wbGUub3JnIiwiZXhwIjoxNzk2MTI2NzAwLCJpYXQiOjE3OTYxMjY0MDAsImlzcyI6InNwaWZmZTovL2V4YW1wbGUub3JnL3R0cyIsInJlcV93bCI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIiwic2NvcGUiOiJjaGVja291dCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.Y8mZEHgHRKrcq3Cj1t_nDoJ2FTm_F5rM53HPaeb3LzEJd46dlTkweG0ayrY5BEOm3sWSuhrejEEuL3l8Q2bOAg",
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/agent/payments",
+        "prior": [
+          "spiffe://example.org/agent/shopping"
+        ],
+        "scope": "checkout",
+        "txn": "txn-0001"
+      }
+    },
+    {
+      "name": "verify-02-req-wl-not-current-actor",
+      "description": "req_wl must equal the outermost act.sub.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL2V4YW1wbGUub3JnIiwiZXhwIjoxNzk2MTI2NzAwLCJpYXQiOjE3OTYxMjY0MDAsImlzcyI6InNwaWZmZTovL2V4YW1wbGUub3JnL3R0cyIsInJlcV93bCI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIiwic2NvcGUiOiJjaGVja291dCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.KQRHvVNro0QY_4vnC1YwwdksGb-OsdUA67uhe_blzFyYM-D8gszoRNXCo1KzjbtcG7yOYo6HmFwHCTg60FUuDw",
+      "want": {
+        "ok": false,
+        "error": "invalid_token",
+        "reason": "req_wl_mismatch"
+      }
+    },
+    {
+      "name": "verify-03-actor-not-spiffe-id",
+      "description": "Every act.sub in the chain must be a SPIFFE ID.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6ImFsaWNlIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL2V4YW1wbGUub3JnIiwiZXhwIjoxNzk2MTI2NzAwLCJpYXQiOjE3OTYxMjY0MDAsImlzcyI6InNwaWZmZTovL2V4YW1wbGUub3JnL3R0cyIsInJlcV93bCI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIiwic2NvcGUiOiJjaGVja291dCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.Cm0Fc9-GZ3MUPPxWHgl0wTBSzDUdUXAajaywWd5adUwUPZFM12ur_ox7-UNrvNYjR1htDj-avMclY52S9Se_Cg",
+      "want": {
+        "ok": false,
+        "error": "invalid_token",
+        "reason": "act_not_spiffe_id"
+      }
+    },
+    {
+      "name": "verify-04-actor-foreign-trust-domain",
+      "description": "Every actor must be in the token's trust domain.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V2aWwuZXhhbXBsZS9hZ2VudC9zaG9wcGluZyJ9LCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9wYXltZW50cyJ9LCJhdWQiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZyIsImV4cCI6MTc5NjEyNjcwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy90dHMiLCJyZXFfd2wiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9wYXltZW50cyIsInNjb3BlIjoiY2hlY2tvdXQiLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.Nu9WkjPDjolkkHc8GS-EG43KCBXNg4Mglu487FvPu4QA9MLTSmtlZ1sm8mmn52vyja2nvuy651J_ewtH2H4UDA",
+      "want": {
+        "ok": false,
+        "error": "invalid_token",
+        "reason": "act_foreign_trust_domain"
+      }
+    },
+    {
+      "name": "verify-05-wrong-typ",
+      "description": "typ JWT is refused, so a JWT-SVID or access token cannot be passed off as a Txn-Token.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoiSldUIn0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL2V4YW1wbGUub3JnIiwiZXhwIjoxNzk2MTI2NzAwLCJpYXQiOjE3OTYxMjY0MDAsImlzcyI6InNwaWZmZTovL2V4YW1wbGUub3JnL3R0cyIsInJlcV93bCI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIiwic2NvcGUiOiJjaGVja291dCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.o5PZsRmGUZ4Sm3dI_00rFMc5nsgli_NDMg1qpNDOkxH1dtsnKL_0L1BEn7yfnbpcl3tQnuPgJ2ffuy84sPUnAw",
+      "want": {
+        "ok": false,
+        "error": "invalid_token",
+        "reason": "wrong_typ"
+      }
+    },
+    {
+      "name": "verify-06-not-signed-by-tts",
+      "description": "Signed with a key that is not the TTS key.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL2V4YW1wbGUub3JnIiwiZXhwIjoxNzk2MTI2NzAwLCJpYXQiOjE3OTYxMjY0MDAsImlzcyI6InNwaWZmZTovL2V4YW1wbGUub3JnL3R0cyIsInJlcV93bCI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIiwic2NvcGUiOiJjaGVja291dCIsInN1YiI6ImFsaWNlIiwidHhuIjoidHhuLTAwMDEifQ.5HseuKc9C9gJT9RKTrgkmyYIui9cTsYmWreGrH79g4kfFZtqLVDWZG-3q9ftEvpGs8SilGDkWCaq-9nrE2rVAQ",
+      "want": {
+        "ok": false,
+        "error": "invalid_token",
+        "reason": "bad_signature"
+      }
+    },
+    {
+      "name": "verify-07-wrong-trust-domain",
+      "description": "aud must be the relying workload's trust domain.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsiYWN0Ijp7InN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3Nob3BwaW5nIn0sInN1YiI6InNwaWZmZTovL2V4YW1wbGUub3JnL2FnZW50L3BheW1lbnRzIn0sImF1ZCI6InNwaWZmZTovL290aGVyLmV4YW1wbGUiLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcGF5bWVudHMiLCJzY29wZSI6ImNoZWNrb3V0Iiwic3ViIjoiYWxpY2UiLCJ0eG4iOiJ0eG4tMDAwMSJ9.7rJnv7cpf_9S4XxcRJdhOnI4RfMVX4ibEuxl3UsR_l4mr_cXk3Jh8lXCTnzSYcJQvhcqb7rUFLm7cDze46l0BQ",
+      "want": {
+        "ok": false,
+        "error": "invalid_token",
+        "reason": "wrong_audience"
+      }
+    }
+  ]
+}
