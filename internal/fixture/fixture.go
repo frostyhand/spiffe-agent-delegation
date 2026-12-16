@@ -39,12 +39,15 @@ var (
 	TD      = spiffeid.RequireTrustDomainFromString("example.org")
 	Foreign = spiffeid.RequireTrustDomainFromString("evil.example")
 
-	TTS       = spiffeid.RequireFromString("spiffe://example.org/tts")
-	Shopping  = spiffeid.RequireFromString("spiffe://example.org/agent/shopping")
-	Payments  = spiffeid.RequireFromString("spiffe://example.org/agent/payments")
-	Gateway   = spiffeid.RequireFromString("spiffe://example.org/gateway")
-	Intruder  = spiffeid.RequireFromString("spiffe://evil.example/agent/shopping")
-	Inventory = spiffeid.RequireFromString("spiffe://example.org/inventory")
+	TTS              = spiffeid.RequireFromString("spiffe://example.org/tts")
+	Shopping         = spiffeid.RequireFromString("spiffe://example.org/agent/shopping")
+	Payments         = spiffeid.RequireFromString("spiffe://example.org/agent/payments")
+	Pricing          = spiffeid.RequireFromString("spiffe://example.org/agent/pricing")
+	Contracting      = spiffeid.RequireFromString("spiffe://example.org/agent/contracting")
+	QuoteCoordinator = spiffeid.RequireFromString("spiffe://example.org/agent/quote-coordinator")
+	Gateway          = spiffeid.RequireFromString("spiffe://example.org/gateway")
+	Intruder         = spiffeid.RequireFromString("spiffe://evil.example/agent/shopping")
+	Inventory        = spiffeid.RequireFromString("spiffe://example.org/inventory")
 )
 
 // Key derives a test Ed25519 key from a seed string.
@@ -146,14 +149,17 @@ func RawTxnToken(key ed25519.PrivateKey, typ string, claims any) string {
 func Policy() txntoken.StaticPolicy {
 	return txntoken.StaticPolicy{
 		Delegations: map[string][]string{
-			"alice": {Shopping.String(), Payments.String()},
+			"alice": {Shopping.String(), Payments.String(), Pricing.String(), Contracting.String(), QuoteCoordinator.String()},
 		},
 		ActorScopes: map[string][]string{
-			Shopping.String():  {"cart.read", "cart.write", "checkout"},
-			Payments.String():  {"checkout"},
-			Inventory.String(): {"cart.read"},
-			Gateway.String():   {"cart.read", "cart.write", "checkout"},
-			Intruder.String():  {"cart.read", "cart.write", "checkout"},
+			Shopping.String():         {"cart.read", "cart.write", "checkout"},
+			Payments.String():         {"checkout"},
+			Pricing.String():          {"quote.prepare"},
+			Contracting.String():      {"quote.dispatch"},
+			QuoteCoordinator.String(): {"quote.prepare", "quote.dispatch"},
+			Inventory.String():        {"cart.read"},
+			Gateway.String():          {"cart.read", "cart.write", "checkout"},
+			Intruder.String():         {"cart.read", "cart.write", "checkout"},
 		},
 		SelfAssert: []string{Gateway.String()},
 	}
