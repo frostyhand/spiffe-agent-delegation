@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	f "github.com/frostyhand/spiffe-agent-delegation/internal/fixture"
+	"github.com/frostyhand/spiffe-agent-delegation/txntoken"
 )
 
 // Every freshly built case must produce exactly the outcome written by hand.
@@ -18,6 +19,27 @@ func TestVectorsMatchExpectations(t *testing.T) {
 		if v.Kind == "exchange" && v.Want.OK && v.Issued == "" {
 			t.Errorf("%s: no token issued", v.Name)
 		}
+	}
+}
+
+func TestPolicyDeltaDoesNotMutateBasePolicy(t *testing.T) {
+	s := f.Service()
+	base := f.Policy()
+	changed, err := serviceWithPolicyDelta(s, &PolicyDelta{RemoveDelegations: map[string][]string{"alice": {f.Contracting.String()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(s.Policy, base) {
+		t.Errorf("base policy mutated:\n got  %+v\n want %+v", s.Policy, base)
+	}
+	if changed.Policy.(txntoken.StaticPolicy).MayAct("alice", f.Contracting) {
+		t.Error("contracting delegation still present after delta")
+	}
+	if _, err := serviceWithPolicyDelta(s, &PolicyDelta{}); err == nil {
+		t.Error("empty policy delta accepted")
+	}
+	if _, err := serviceWithPolicyDelta(s, &PolicyDelta{RemoveDelegations: map[string][]string{"alice": {f.Inventory.String()}}}); err == nil {
+		t.Error("missing delegation removal accepted")
 	}
 }
 

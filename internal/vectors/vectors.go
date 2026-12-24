@@ -26,10 +26,17 @@ type Outcome struct {
 	Txn       string   `json:"txn,omitempty"`
 }
 
+// PolicyDelta is an optional per-vector change to the fixture policy. It is
+// applied to a copy of the policy for that vector only.
+type PolicyDelta struct {
+	RemoveDelegations map[string][]string `json:"remove_delegations,omitempty"`
+}
+
 type Vector struct {
 	Name        string            `json:"name"`
 	Description string            `json:"description"`
 	Kind        string            `json:"kind"` // exchange or verify
+	Policy      *PolicyDelta      `json:"policy,omitempty"`
 	Request     map[string]string `json:"request,omitempty"`
 	Token       string            `json:"token,omitempty"`
 	Want        Outcome           `json:"want"`
@@ -67,7 +74,63 @@ func ok(principal string, actor spiffeid.ID, scope string, prior ...spiffeid.ID)
 
 func bad(code, reason string) Outcome { return Outcome{Error: code, Reason: reason} }
 
+func serviceWithPolicyDelta(s *txntoken.Service, d *PolicyDelta) (*txntoken.Service, error) {
+	base, ok := s.Policy.(txntoken.StaticPolicy)
+	if !ok {
+		return nil, errors.New("policy delta requires the fixture static policy")
+	}
+	policy := txntoken.StaticPolicy{
+		Delegations: make(map[string][]string, len(base.Delegations)),
+		ActorScopes: make(map[string][]string, len(base.ActorScopes)),
+		SelfAssert:  append([]string(nil), base.SelfAssert...),
+	}
+	for principal, actors := range base.Delegations {
+		policy.Delegations[principal] = append([]string(nil), actors...)
+	}
+	for actor, scopes := range base.ActorScopes {
+		policy.ActorScopes[actor] = append([]string(nil), scopes...)
+	}
+	removals := 0
+	for principal, actors := range d.RemoveDelegations {
+		for _, removal := range actors {
+			removals++
+			actors := policy.Delegations[principal]
+			found := false
+			kept := actors[:0]
+			for _, actor := range actors {
+				if actor == removal {
+					found = true
+					continue
+				}
+				kept = append(kept, actor)
+			}
+			if !found {
+				return nil, errors.New("policy delta removes a delegation that does not exist: " + principal + " -> " + removal)
+			}
+			policy.Delegations[principal] = kept
+		}
+	}
+	if removals == 0 {
+		return nil, errors.New("policy delta removes nothing")
+	}
+	out := *s
+	out.Policy = policy
+	return &out, nil
+}
+
 func run(s *txntoken.Service, v *Vector) {
+	if v.Policy != nil {
+		if v.Kind != "exchange" {
+			v.Got = Outcome{Error: "server_error", Reason: "policy delta is only supported for exchange vectors"}
+			return
+		}
+		var err error
+		s, err = serviceWithPolicyDelta(s, v.Policy)
+		if err != nil {
+			v.Got = Outcome{Error: "server_error", Reason: err.Error()}
+			return
+		}
+	}
 	switch v.Kind {
 	case "exchange":
 		vals := url.Values{}
@@ -240,6 +303,22 @@ func Build() []*Vector {
 		Request:     form("cart.read", alice, txntoken.TokenTypeAccessToken, ""),
 		Want:        bad("invalid_request", "actor_token_missing")})
 
+	add(&Vector{Name: "exchange-17-actor-ceiling", Kind: "exchange",
+		Description: "Alice's token carries quote.prepare and discount.approve, and she has delegated to the pricing agent. The pricing agent may use quote.prepare only, so its request for discount.approve is refused at the actor ceiling.",
+		Request:     form("discount.approve", f.UserToken("alice", str("quote.prepare discount.approve"), ""), txntoken.TokenTypeAccessToken, svid(f.Pricing)),
+		Want:        bad("invalid_scope", "scope_not_allowed_for_actor")})
+
+	quoteFirst := add(&Vector{Name: "exchange-18a-first-hop-before-grant-removal", Kind: "exchange",
+		Description: "The quote coordinator gets a Txn-Token for Alice with quote.prepare and quote.dispatch. Alice has delegated to both the quote coordinator and the contracting agent.",
+		Request:     form("quote.prepare quote.dispatch", f.UserToken("alice", str("quote.prepare quote.dispatch"), ""), txntoken.TokenTypeAccessToken, svid(f.QuoteCoordinator)),
+		Want:        ok("alice", f.QuoteCoordinator, "quote.prepare quote.dispatch")})
+
+	add(&Vector{Name: "exchange-18b-grant-removed-before-second-hop", Kind: "exchange",
+		Description: "Alice's delegation to the contracting agent is removed after the first hop. The contracting agent presents the first-hop token and asks for quote.dispatch. The new hop is refused with the same reason as a grant that was never given.",
+		Policy:      &PolicyDelta{RemoveDelegations: map[string][]string{"alice": {f.Contracting.String()}}},
+		Request:     form("quote.dispatch", quoteFirst.Issued, txntoken.TokenTypeTxnToken, svid(f.Contracting)),
+		Want:        bad("invalid_grant", "actor_not_authorized")})
+
 	// Verifier vectors.
 	base := func() map[string]any {
 		return map[string]any{"iss": f.TTS.String(), "aud": f.TD.IDString(), "sub": "alice", "txn": f.TxnID, "scope": "checkout",
@@ -274,6 +353,9 @@ func Build() []*Vector {
 	c["aud"] = "spiffe://other.example"
 	add(&Vector{Name: "verify-07-wrong-trust-domain", Kind: "verify", Description: "aud must be the relying workload's trust domain.",
 		Token: f.RawTxnToken(f.TTSKey, txntoken.HeaderType, c), Want: bad("invalid_token", "wrong_audience")})
+
+	add(&Vector{Name: "verify-08-first-hop-token-still-verifies", Kind: "verify", Description: "The token issued in exchange-18a still verifies after Alice's delegation to the contracting agent was removed for exchange-18b. Removing the grant blocks the new hop without shortening a token already issued.",
+		Token: quoteFirst.Issued, Want: ok("alice", f.QuoteCoordinator, "quote.prepare quote.dispatch")})
 
 	return out
 }

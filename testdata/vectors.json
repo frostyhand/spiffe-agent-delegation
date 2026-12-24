@@ -64,7 +64,10 @@
       "Delegations": {
         "alice": [
           "spiffe://example.org/agent/shopping",
-          "spiffe://example.org/agent/payments"
+          "spiffe://example.org/agent/payments",
+          "spiffe://example.org/agent/pricing",
+          "spiffe://example.org/agent/contracting",
+          "spiffe://example.org/agent/quote-coordinator"
         ]
       },
       "ActorScopes": {
@@ -73,8 +76,18 @@
           "cart.write",
           "checkout"
         ],
+        "spiffe://example.org/agent/contracting": [
+          "quote.dispatch"
+        ],
         "spiffe://example.org/agent/payments": [
           "checkout"
+        ],
+        "spiffe://example.org/agent/pricing": [
+          "quote.prepare"
+        ],
+        "spiffe://example.org/agent/quote-coordinator": [
+          "quote.prepare",
+          "quote.dispatch"
         ],
         "spiffe://example.org/agent/shopping": [
           "cart.read",
@@ -453,6 +466,76 @@
       }
     },
     {
+      "name": "exchange-17-actor-ceiling",
+      "description": "Alice's token carries quote.prepare and discount.approve, and she has delegated to the pricing agent. The pricing agent may use quote.prepare only, so its request for discount.approve is refused at the actor ceiling.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9wcmljaW5nIn0.h7Nws2VDCUD-7sAIM-Oe4OSk7NdZArM6ml0T8RQ82KN8kFLnTQfElLmX9C_QDPtJ1r6l7rFjYu0kr_NyDbudgg",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "discount.approve",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJxdW90ZS5wcmVwYXJlIGRpc2NvdW50LmFwcHJvdmUiLCJzdWIiOiJhbGljZSJ9.KjyFGQbFIhUYwzGB4Tp5QBV7_ac9pt66zBZ_zguIuu-Fz4q4PG7luKvLd-K6qVZ3_yJfepzKK3kJiH9ch9UhCQ",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_scope",
+        "reason": "scope_not_allowed_for_actor"
+      }
+    },
+    {
+      "name": "exchange-18a-first-hop-before-grant-removal",
+      "description": "The quote coordinator gets a Txn-Token for Alice with quote.prepare and quote.dispatch. Alice has delegated to both the quote coordinator and the contracting agent.",
+      "kind": "exchange",
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9xdW90ZS1jb29yZGluYXRvciJ9.DG-dOBf9UKG-OJCpYFmnUJLCrqcpLaNo6ntNd8m8JiTUBsDFJw9NcJWLrkOyjmMVMZ1h_W8LzKdT7q6Z2nYp6w",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "quote.prepare quote.dispatch",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6MTc5NjEzMDAwMCwiaWF0IjoxNzk2MTI2NDAwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlIiwic2NvcGUiOiJxdW90ZS5wcmVwYXJlIHF1b3RlLmRpc3BhdGNoIiwic3ViIjoiYWxpY2UifQ.vT1Lb4AV4ksc17IJnkSPb_9fShSexo0AteY2pVluj3UXrhNo1yPpHo7iwmgfrt6Tm_W3i2Rm-WCWZkCcjOWIBg",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:access_token"
+      },
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/agent/quote-coordinator",
+        "scope": "quote.prepare quote.dispatch",
+        "txn": "txn-0001"
+      },
+      "issued_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcXVvdGUtY29vcmRpbmF0b3IifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcXVvdGUtY29vcmRpbmF0b3IiLCJzY29wZSI6InF1b3RlLnByZXBhcmUgcXVvdGUuZGlzcGF0Y2giLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.N66OO-Ezbte4vsN5G2btloG4fTMjfmPwH3SpKw7qcCV9jtoT0nV41xxNg3lhtJwkjR7k2TGCFA8LUoPcsiIXCg"
+    },
+    {
+      "name": "exchange-18b-grant-removed-before-second-hop",
+      "description": "Alice's delegation to the contracting agent is removed after the first hop. The contracting agent presents the first-hop token and asks for quote.dispatch. The new hop is refused with the same reason as a grant that was never given.",
+      "kind": "exchange",
+      "policy": {
+        "remove_delegations": {
+          "alice": [
+            "spiffe://example.org/agent/contracting"
+          ]
+        }
+      },
+      "request": {
+        "actor_token": "eyJhbGciOiJFUzI1NiIsImtpZCI6InN2aWQtMSIsInR5cCI6IkpXVCJ9.eyJhdWQiOlsic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIl0sImV4cCI6NDA3MDkwODgwMCwiaWF0IjoxNzY3MjI1NjAwLCJzdWIiOiJzcGlmZmU6Ly9leGFtcGxlLm9yZy9hZ2VudC9jb250cmFjdGluZyJ9.bzJyuvn_fgXCkBqP92BdMUaUIIOUeB0uLVTXsIbf-ucdvXIWeRSLkKlYhJ-KpahkziMrKvwE-wxYYxoSOLCE0A",
+        "actor_token_type": "urn:ietf:params:oauth:token-type:jwt",
+        "audience": "spiffe://example.org",
+        "grant_type": "urn:ietf:params:oauth:grant-type:token-exchange",
+        "requested_token_type": "urn:ietf:params:oauth:token-type:txn_token",
+        "scope": "quote.dispatch",
+        "subject_token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcXVvdGUtY29vcmRpbmF0b3IifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcXVvdGUtY29vcmRpbmF0b3IiLCJzY29wZSI6InF1b3RlLnByZXBhcmUgcXVvdGUuZGlzcGF0Y2giLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.N66OO-Ezbte4vsN5G2btloG4fTMjfmPwH3SpKw7qcCV9jtoT0nV41xxNg3lhtJwkjR7k2TGCFA8LUoPcsiIXCg",
+        "subject_token_type": "urn:ietf:params:oauth:token-type:txn_token"
+      },
+      "want": {
+        "ok": false,
+        "error": "invalid_grant",
+        "reason": "actor_not_authorized"
+      }
+    },
+    {
       "name": "verify-01-valid",
       "description": "A well formed two-hop Txn-Token. Policy uses principal, scope and the current actor; the shopping agent is informational history.",
       "kind": "verify",
@@ -532,6 +615,19 @@
         "ok": false,
         "error": "invalid_token",
         "reason": "wrong_audience"
+      }
+    },
+    {
+      "name": "verify-08-first-hop-token-still-verifies",
+      "description": "The token issued in exchange-18a still verifies after Alice's delegation to the contracting agent was removed for exchange-18b. Removing the grant blocks the new hop without shortening a token already issued.",
+      "kind": "verify",
+      "token": "eyJhbGciOiJFZERTQSIsImtpZCI6InR0cy0xIiwidHlwIjoidHhudG9rZW4rand0In0.eyJhY3QiOnsic3ViIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcXVvdGUtY29vcmRpbmF0b3IifSwiYXVkIjoic3BpZmZlOi8vZXhhbXBsZS5vcmciLCJleHAiOjE3OTYxMjY3MDAsImlhdCI6MTc5NjEyNjQwMCwiaXNzIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvdHRzIiwicmVxX3dsIjoic3BpZmZlOi8vZXhhbXBsZS5vcmcvYWdlbnQvcXVvdGUtY29vcmRpbmF0b3IiLCJzY29wZSI6InF1b3RlLnByZXBhcmUgcXVvdGUuZGlzcGF0Y2giLCJzdWIiOiJhbGljZSIsInR4biI6InR4bi0wMDAxIn0.N66OO-Ezbte4vsN5G2btloG4fTMjfmPwH3SpKw7qcCV9jtoT0nV41xxNg3lhtJwkjR7k2TGCFA8LUoPcsiIXCg",
+      "want": {
+        "ok": true,
+        "principal": "alice",
+        "actor": "spiffe://example.org/agent/quote-coordinator",
+        "scope": "quote.prepare quote.dispatch",
+        "txn": "txn-0001"
       }
     }
   ]

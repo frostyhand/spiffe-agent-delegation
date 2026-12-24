@@ -47,7 +47,7 @@ JWT-SVID section 3.1 (and WIT-SVID section 3.1) say `sub` MUST be the SPIFFE ID 
 
 ## Test vectors
 
-`testdata/vectors.json` has 24 cases (17 exchange, 7 verify), each with the outcome written by hand, the inputs, and every token the TTS issued. It also has the public keys and policy needed to replay them. The tests check that every case gives its hand-written outcome and that the published file replays byte for byte. Txn-Tokens are EdDSA, so they are reproducible. JWT-SVIDs are ES256 because JWT-SVID section 2.1 allows only RSA and ECDSA.
+`testdata/vectors.json` has 28 cases (20 exchange, 8 verify), each with the outcome written by hand, the inputs, and every token the TTS issued. It also has the public keys and policy needed to replay them. A vector may carry `policy.remove_delegations`, applied to a copy of the setup policy for that vector only. The tests check that every case gives its hand-written outcome and that the published file replays byte for byte. Txn-Tokens are EdDSA, so they are reproducible. JWT-SVIDs are ES256 because JWT-SVID section 2.1 allows only RSA and ECDSA.
 
 ```bash
 go test ./...
